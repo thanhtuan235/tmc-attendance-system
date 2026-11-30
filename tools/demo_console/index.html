@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>TMC CMP-01 – Demo Console</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2430; --mute:#6b7280; --line:#e3e6ea;
+          --ok:#16a34a; --bad:#dc2626; --warn:#d97706; --acc:#2563eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:10px 18px; background:#111827; color:#fff; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .sp { flex:1; }
+  .grid { display:grid; grid-template-columns: 1fr 1.15fr; grid-template-rows:auto auto; gap:12px; padding:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .card h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); margin:0 0 10px; }
+  button { font:inherit; padding:6px 11px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  select { font:inherit; padding:5px; border-radius:7px; border:1px solid var(--line); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .wallet { display:flex; flex-direction:column; gap:8px; max-height:430px; overflow:auto; }
+  .qr { display:flex; gap:10px; align-items:center; padding:8px; border:1px solid var(--line); border-radius:8px; cursor:grab; }
+  .qr.sel { border-color:var(--acc); box-shadow:0 0 0 2px #2563eb33; }
+  .qr .img { width:64px; height:64px; flex:none; display:grid; place-items:center; background:#f1f2f4; font-size:10px; color:var(--mute); }
+  .qr .img img { width:64px; height:64px; image-rendering:pixelated; }
+  .qr b { font-size:15px; } .qr small { color:var(--mute); display:block; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:9px; background:#eef2ff; color:var(--acc); margin-left:4px; }
+  .tag.bad { background:#fee2e2; color:var(--bad); } .tag.used { background:#f3f4f6; color:var(--mute); }
+  .drop { border:2px dashed var(--line); border-radius:10px; min-height:110px; display:grid; place-items:center; color:var(--mute); text-align:center; padding:10px; }
+  .drop.over { border-color:var(--acc); background:#eff6ff; }
+  .result { margin-top:12px; border-radius:10px; padding:16px; text-align:center; background:#f3f4f6; min-height:120px; }
+  .result .big { font-size:28px; font-weight:700; }
+  .result.ok { background:#dcfce7; color:#14532d; } .result.bad { background:#fee2e2; color:#7f1d1d; } .result.warn { background:#fef3c7; color:#78350f; } .result.rep { background:#e0e7ff; color:#312e81; } .result.rep .big { font-size:22px; }
+  .result .meta { font-size:12px; opacity:.8; margin-top:6px; }
+  .env { grid-column:1 / 3; }
+  .envgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:9px; }
+  .box .t { font-size:12px; color:var(--mute); margin-bottom:6px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--bad); margin-right:5px; vertical-align:-1px; }
+  .dot.on { background:var(--ok); }
+  .num { font-size:22px; font-weight:700; }
+  .guide { grid-row:1 / 3; grid-column:3; display:flex; flex-direction:column; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:10px; }
+  .tabs button { padding:4px 9px; }
+  .tabs button.cur { background:var(--ink); color:#fff; }
+  .tabs button.done::after { content:" ✓"; color:var(--ok); }
+  .kbtitle { font-size:16px; font-weight:650; margin:2px 0 4px; }
+  .kbdesc { color:var(--mute); margin-bottom:10px; }
+  ol.steps { padding:0; margin:0; list-style:none; display:flex; flex-direction:column; gap:7px; }
+  .step { border:1px solid var(--line); border-radius:8px; padding:8px 10px; opacity:.55; }
+  .step.cur { opacity:1; border-color:var(--acc); background:#f8fbff; }
+  .step.ok { opacity:1; border-color:#bbf7d0; background:#f0fdf4; }
+  .step.fail { opacity:1; border-color:#fecaca; background:#fef2f2; }
+  .step .h { font-weight:600; } .step .h::before { content:"☐ "; }
+  .step.ok .h::before { content:"☑ "; color:var(--ok); } .step.fail .h::before { content:"✘ "; color:var(--bad); }
+  .step .exp { font-size:12px; color:var(--mute); margin-top:3px; }
+  .step .got { font-size:12px; margin-top:3px; color:var(--bad); }
+  .log { grid-column:1 / 3; max-height:190px; overflow:auto; font:12px/1.5 ui-monospace, Consolas, monospace; }
+  .log div { border-bottom:1px solid #f1f2f4; padding:2px 0; }
+  .log .ok { color:var(--ok); } .log .bad { color:var(--bad); } .log .sys { color:var(--mute); }
+  .kbsum { list-style:none; border:1px solid var(--line); border-radius:9px; padding:8px 10px; margin-bottom:8px; }
+  .kbsum.ok { border-color:#bbf7d0; } .kbsum.bad { border-color:#fecaca; } .kbsum.cur { border-color:var(--acc); }
+  .kbhead { display:flex; justify-content:space-between; gap:8px; cursor:pointer; }
+  .kbhead:hover b { color:var(--acc); }
+  .kbd { font-size:12px; color:var(--mute); margin:2px 0 6px; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:9px; background:#f3f4f6; color:var(--mute); white-space:nowrap; }
+  .badge.ok { background:#dcfce7; color:var(--ok); } .badge.bad { background:#fee2e2; color:var(--bad); } .badge.cur { background:#dbeafe; color:var(--acc); }
+  ol.steps.mini { gap:4px; } ol.steps.mini .step { padding:4px 8px; font-size:12px; }
+  #steps { overflow:auto; max-height:calc(100vh - 210px); padding:0; }
+  .busy { position:fixed; inset:0; background:#0003; display:none; place-items:center; color:#fff; font-size:18px; }
+  .busy.on { display:grid; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TMC QR Attendance · CMP-01 Kiosk Control — Demo Console</h1>
+  <span class="sp"></span>
+  <button class="pri" id="btnReset">⟲ Chuẩn bị (reset dữ liệu, bật Cloud + Edge)</button>
+</header>
+
+<div class="grid">
+  <!-- ① Ví QR -->
+  <section class="card">
+    <h2>① Điện thoại nhân viên – sinh QR</h2>
+    <div class="row">
+      <select id="did"><option value="device_001">device_001 · emp_001</option><option value="device_002">device_002 · emp_002</option></select>
+      <button class="pri" id="btnQr">+ Tạo QR</button>
+      <button class="danger" id="btnQrFake" title="Chữ ký bị sửa 1 bit">+ QR giả</button>
+    </div>
+    <div class="wallet" id="wallet"><small style="color:var(--mute)">Chưa có QR. Kéo thẻ QR sang Kiosk hoặc bấm để chọn.</small></div>
+  </section>
+
+  <!-- ② Kiosk -->
+  <section class="card">
+    <h2>② Kiosk tại cổng</h2>
+    <div class="row">
+      Trạm <select id="station"><option>BD-01</option><option>BD-02</option></select>
+      Chiều <select id="dir"><option>IN</option><option>OUT</option></select>
+    </div>
+    <div class="drop" id="drop">Kéo một thẻ QR vào đây<br>(hoặc bấm chọn ở cột ①)</div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="btnScan" disabled style="flex:1;padding:10px">📷 QUÉT</button></div>
+    <div class="result" id="result"><div class="meta">Chưa có lượt quét</div></div>
+  </section>
+
+  <!-- ③ Môi trường -->
+  <section class="card env">
+    <h2>③ Môi trường – tạo điều kiện cho từng kịch bản</h2>
+    <div class="envgrid">
+      <div class="box"><div class="t">Cloud CMP-03 (:8001)</div>
+        <div><span class="dot" id="dCloud"></span><span id="sCloud">—</span></div>
+        <div class="row" style="margin-top:6px"><button id="btnCloudStop" class="danger">Tắt Cloud</button><button id="btnCloudStart">Bật Cloud</button></div>
+        <div>Bản ghi trên Cloud: <span class="num" id="nCount">–</span></div></div>
+      <div class="box"><div class="t">Edge CMP-01 (:8000)</div>
+        <div><span class="dot" id="dEdge"></span><span id="sEdge">—</span></div>
+        <div class="row" style="margin-top:6px"><button id="btnEdgeRestart" class="danger">Khởi động lại Edge</button></div>
+        <div>Chờ đồng bộ (outbox): <span class="num" id="nPending">–</span></div></div>
+      <div class="box"><div class="t">Turnstile (cổng xoay giả)</div>
+        <div>Chế độ: <b id="sGate">—</b></div>
+        <div class="row" style="margin-top:6px"><button data-gate="OK">OK</button><button data-gate="TIMEOUT">TIMEOUT</button><button data-gate="ERROR">ERROR</button></div></div>
+      <div class="box"><div class="t">Snapshot khóa thiết bị (CMP-02 giả)</div>
+        <div>Phiên bản: <b id="sSnap">—</b> <small id="sSnapAge"></small></div>
+        <div id="sDevices" style="font-size:12px;color:var(--mute)"></div>
+        <div class="row" style="margin-top:6px"><button id="btnRevoke">Thu hồi device_002</button><button id="btnStale">Snapshot cũ 5 giờ</button></div></div>
+    </div>
+  </section>
+
+  <!-- ⑤ Log -->
+  <section class="card log" id="log"><h2>④ Dòng thời gian sự kiện</h2></section>
+</div>
+<div class="busy" id="busy">Đang thực hiện…</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const S = { qrs: [], sel: null, last: null, st: {}, actions: [] };
+
+// ---------- tiện ích ----------
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: {"Content-Type":"application/json"}, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+async function busy(label, fn) {
+  $("busy").textContent = label + "…"; $("busy").classList.add("on");
+  try { return await fn(); } catch (e) { log("✘ " + e.message, "bad"); } finally { $("busy").classList.remove("on"); }
+}
+function log(msg, cls = "sys") {
+  const d = document.createElement("div"); d.className = cls;
+  d.textContent = new Date().toLocaleTimeString("vi-VN") + "  " + msg;
+  $("log").insertBefore(d, $("log").children[1]);
+}
+function act(type, data = {}) { S.actions.push({ type, ...data }); tick(); }
+
+// ---------- ① QR ----------
+function renderQrImg(text) {
+  if (typeof qrcode === "undefined") return `<span>QR</span>`;
+  const q = qrcode(0, "L"); q.addData(text); q.make();
+  return q.createImgTag(2, 0);
+}
+async function newQr(tamper) {
+  const did = $("did").value;
+  await busy("Sinh QR", async () => {
+    const q = await api("POST", "/api/qr", { did, tamper });
+    q.used = 0; S.qrs.unshift(q); select(q.label); renderWallet();
+    log(`${q.label} sinh cho ${did} (seq=${q.seq}${tamper ? ", CHỮ KÝ GIẢ" : ""})`);
+    act("qr", { qr: q });
+  });
+}
+function renderWallet() {
+  const w = $("wallet"); w.innerHTML = "";
+  for (const q of S.qrs) {
+    const el = document.createElement("div");
+    el.className = "qr" + (S.sel === q.label ? " sel" : ""); el.draggable = true;
+    const age = Math.round(Date.now() / 1000 - q.iat);
+    el.innerHTML = `<div class="img">${renderQrImg(q.qr)}</div><div><b>${q.label}</b>
+      ${q.tampered ? '<span class="tag bad">giả</span>' : ""}${q.used ? `<span class="tag used">đã quét ${q.used}×</span>` : ""}
+      <small>${q.did} · seq ${q.seq}</small><small class="age" data-iat="${q.iat}">${age}s trước</small></div>`;
+    el.onclick = () => select(q.label);
+    el.ondragstart = e => e.dataTransfer.setData("text/plain", q.label);
+    w.appendChild(el);
+  }
+}
+function select(label) {
+  S.sel = label; const q = S.qrs.find(x => x.label === label);
+  $("drop").innerHTML = q ? `<div>${renderQrImg(q.qr)}<div><b>${q.label}</b> · ${q.did}${q.tampered ? " · giả" : ""}</div></div>` : "Kéo một thẻ QR vào đây";
+  $("btnScan").disabled = !q; renderWallet();
+}
+const drop = $("drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); select(e.dataTransfer.getData("text/plain")); };
+
+// ---------- ② Quét ----------
+async function scan() {
+  const q = S.qrs.find(x => x.label === S.sel); if (!q) return;
+  const station = $("station").value, dir = $("dir").value;
+  await busy("Quét", async () => {
+    const r = await api("POST", "/api/scan", { qr: q.qr, direction: dir, station_id: station });
+    q.used++; renderWallet();
+    const ok = r.status === "ACCEPTED", detail = r.reason_code || r.tx_status;
+    const res = $("result");
+    res.className = "result " + (r.replayed_result ? "rep" : ok ? (r.tx_status === "OPENED" && !r.needs_review ? "ok" : "warn") : "bad");
+    res.innerHTML = r.replayed_result
+      ? `<div class="big">↺ TRẢ LẠI KẾT QUẢ CŨ</div><div>Không gửi lệnh mở cổng lần nữa (idempotency – cùng trạm, cùng QR)</div><div>Kết quả đã lưu: ${r.status} / ${detail}</div>
+         <div class="meta">${q.label} · ${station} · ${dir} · ${r.latency_ms} ms · replayed_result = true<br>event ${r.event_id}</div>`
+      : `<div class="big">${ok ? (r.tx_status === "OPENED" ? "🟢 MỞ CỔNG" : "🟡 CHƯA XÁC NHẬN CỔNG") : "🔴 TỪ CHỐI"}</div>
+      <div>${r.status} / ${detail}</div>
+      <div class="meta">${q.label} · ${station} · ${dir} · ${r.latency_ms} ms${r.needs_review ? " · needs_review" : ""}${r.stale_snapshot ? " · snapshot cũ" : ""}${r.event_id ? "<br>event " + r.event_id : ""}</div>`;
+    log(`SCAN ${q.label} ${station} ${dir} → ${r.replayed_result ? "↺ KẾT QUẢ CŨ " : ""}${r.status} / ${detail}${r.needs_review ? " (needs_review)" : ""}`, r.replayed_result ? "sys" : ok ? "ok" : "bad");
+    S.last = { ...r, label: q.label, did: q.did, tampered: q.tampered, station, dir };
+    act("scan", { r: S.last });
+  });
+}
+$("btnScan").onclick = scan; $("btnQr").onclick = () => newQr(false); $("btnQrFake").onclick = () => newQr(true);
+
+// ---------- ③ Môi trường ----------
+async function ctl(target, action, label) {
+  await busy(label, async () => { await api("POST", `/api/${target}/${action}`); log(label, "sys"); act(`${target}_${action}`); }); poll();
+}
+$("btnCloudStop").onclick = () => ctl("cloud", "stop", "Tắt Cloud");
+$("btnCloudStart").onclick = () => ctl("cloud", "start", "Bật Cloud");
+$("btnEdgeRestart").onclick = () => ctl("edge", "restart", "Khởi động lại Edge");
+document.querySelectorAll("[data-gate]").forEach(b => b.onclick = () => busy("Đổi chế độ cổng", async () => {
+  await api("PUT", "/api/gate", { mode: b.dataset.gate }); log("Turnstile → " + b.dataset.gate); act("gate", { mode: b.dataset.gate });
+}).then(poll));
+$("btnRevoke").onclick = () => busy("Phát snapshot thu hồi", async () => {
+  const s = await api("POST", "/api/snapshot", { revoke: ["device_002"] });
+  log(`Snapshot v${s.version}: thu hồi device_002 → Edge nạp: ${s.reload.loaded}`); act("revoke");
+}).then(poll);
+$("btnStale").onclick = () => busy("Phát snapshot cũ", async () => {
+  const s = await api("POST", "/api/snapshot", { hours_ago: 5, devices: ["device_001"] });
+  log(`Snapshot v${s.version} phát lúc ${s.issued_at} (cũ 5 giờ) → Edge nạp: ${s.reload.loaded}`); act("stale");
+}).then(poll);
+$("btnReset").onclick = () => busy("Chuẩn bị môi trường", async () => {
+  await api("POST", "/api/reset"); S.qrs = []; S.sel = null; S.actions = []; select(null);
+  $("result").className = "result"; $("result").innerHTML = '<div class="meta">Chưa có lượt quét</div>';
+  log("Đã reset: khóa device_001/002, snapshot v1, Cloud + Edge đang chạy");
+}).then(poll);
+
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  try { S.st = await api("GET", "/api/state"); } catch { return; } finally { polling = false; }
+  const s = S.st;
+  $("dCloud").className = "dot" + (s.cloud_up ? " on" : ""); $("sCloud").textContent = s.cloud_up ? "đang chạy" : "đã tắt";
+  $("dEdge").className = "dot" + (s.edge_up ? " on" : ""); $("sEdge").textContent = s.edge_up ? "đang chạy" : "đã tắt";
+  $("nCount").textContent = s.cloud_count ?? "–"; $("nPending").textContent = s.pending ?? "–";
+  $("sGate").textContent = s.gate_mode || "—";
+  if (s.snapshot) {
+    $("sSnap").textContent = "v" + s.snapshot.version;
+    const h = (Date.now() - Date.parse(s.snapshot.issued_at)) / 3.6e6;
+    $("sSnapAge").textContent = h > 1 ? `(cũ ${h.toFixed(1)} giờ)` : "(mới)";
+    $("sDevices").textContent = s.snapshot.devices.map(d => `${d.did}: ${d.status}`).join(" · ");
+  }
+  const win = s.qr_window_sec || 30;
+  document.querySelectorAll(".age").forEach(e => {
+    const age = Math.round(Date.now() / 1000 - e.dataset.iat), left = win - age;
+    e.textContent = left > 0 ? `${age}s trước · còn ${left}s` : `${age}s trước · HẾT HẠN`;
+    e.style.color = left <= 0 ? "var(--bad)" : left <= 10 ? "var(--warn)" : "";
+  });
+  tick();
+}
+setInterval(poll, 700);
+
+function tick() { S.actions.length = 0; }
+poll();
+</script>
+</body>
+</html>
